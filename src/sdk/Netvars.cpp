@@ -11,7 +11,7 @@ std::size_t Netvars::GetOffset(RecvTable* pTable, const char* szPropName)
 
 		if (RecvTable* pChild = prop.GetDataTable())
 			if (std::size_t offset = GetOffset(pChild, szPropName))
-				return offset;
+				return prop.GetOffset() + offset;
 	}
 
 	return 0;
