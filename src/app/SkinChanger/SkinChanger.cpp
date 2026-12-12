@@ -630,27 +630,24 @@ SIGNATURE(GetItemSchema, "client.dll", "E8 ? ? ? ? 83 C0 ? C3 CC");
 SIGNATURE(CEconItemSchema_GetAttributeDefinition, "client.dll", "55 8B EC 83 EC ? 53 56 8B D9 8D 4D ? 57 E8 ? ? ? ? 8B 45");
 SIGNATURE(CAttributeList_SetRuntimeAttributeValue, "client.dll", "55 8B EC 83 EC ? 33 C0 53 8B D9 56 57 8B 7D");
 #else
-SIGNATURE(GetItemSchema, "client.dll", "48 83 EC ? E8 ? ? ? ? 48 83 C0 ? 48 83 C4 ? C3 CC CC CC");
-SIGNATURE(CEconItemSchema_GetAttributeDefinition, "client.dll", "89 54 24 ? 53 48 83 EC ? 48 8B D9 48 8D 54 24 ? 48 81 C1 ? ? ? ? E8 ? ? ? ? 8B D0 3B 83 ? ? ? ? 73 ? 8B 83 ? ? ? ? 83 F8 ? 74 ? 3B D0 7F ? 48 81 C3 ? ? ? ? 44 8B C2 83 FA ? 74 ? 48 8B 03 8B CA");
+SIGNATURE(GetItemSchema, "client.dll", "48 83 EC 28 E8 ? ? ? ? 48 83 C0 08 48 83 C4 28 C3");
+SIGNATURE(CEconItemSchema_GetAttributeDefinition, "client.dll", "85 D2 78 ? 3B 91 E8 02 00 00 7D ? 48 8B 81 D8 02 00 00 8B D2 48 8B 04 D0 C3 33 C0 C3");
 SIGNATURE(CAttributeList_SetRuntimeAttributeValue, "client.dll", "48 89 5C 24 10 55 56 57 48 8B EC 48 83 EC 50 44");
 #endif
 
 /*
 m_iAttributeDefinitionIndex = 0x8
-m_iRawValue32 = 0x12
-m_flValue = 0x12
-m_nRefundableCurrency = 0x16
+m_iRawValue32 = 0xC
+m_flValue = 0xC
+m_nRefundableCurrency = 0x10
 */
 
 class CEconItemAttribute
 {
 public:
 	void* pad = 0;
-#ifndef _WIN64
 	uint16_t m_iAttributeDefinitionIndex;
-#else
-	unsigned int m_iAttributeDefinitionIndex;
-#endif
+	uint16_t m_nPad = 0;
 	union
 	{
 		int m_iRawValue32;
@@ -704,6 +701,13 @@ public:
 	}
 };
 
+#ifdef _WIN64
+static_assert(sizeof(CEconItemAttribute) == 24);
+static_assert(offsetof(CEconItemAttribute, m_iAttributeDefinitionIndex) == 8);
+static_assert(offsetof(CEconItemAttribute, m_flValue) == 12);
+static_assert(offsetof(CAttributeList, m_Attributes) == 8);
+#endif
+
 #define Redirect(from, to) case from: { nWeaponIndex = to; break; }
 
 void SkinChanger::RedirectIndex(int& nWeaponIndex)
@@ -746,13 +750,17 @@ void SkinChanger::ApplySkin(Weapon* pWeapon)
 	int& nWeaponIndex = pWeapon->m_iItemDefinitionIndex();
 	RedirectIndex(nWeaponIndex);
 
-#ifndef _WIN64
-	auto attributeList = reinterpret_cast<CAttributeList*>(reinterpret_cast<std::uintptr_t>(pWeapon) + 0x9C4);
-#else
-	auto attributeList = reinterpret_cast<CAttributeList*>(reinterpret_cast<std::uintptr_t>(pWeapon) + 3512);
-#endif
-	if (!attributeList)
+	static const std::size_t attributeListOffset = []()
+	{
+		for (const char* table : { "CTFWeaponBase", "CBaseCombatWeapon", "CEconEntity" })
+			if (const std::size_t offset = g_Netvars.GetNetvar(table, "m_AttributeList"))
+				return offset;
+		return std::size_t{};
+	}();
+	if (!attributeListOffset)
 		return;
+
+	auto attributeList = reinterpret_cast<CAttributeList*>(reinterpret_cast<std::uintptr_t>(pWeapon) + attributeListOffset);
 
 #ifdef _DEBUG
 		if (attributeList->m_Attributes.Count() > 0 && m_Skins.find(nWeaponIndex) == m_Skins.end())
@@ -797,7 +805,19 @@ void SkinChanger::ApplySkin(Weapon* pWeapon)
 		return;
 
 	for (const auto& attribute : vecAttributes)
-		attributeList->SetAttribute(attribute.attributeIndex, attribute.attributeValue);
+	{
+		float value = attribute.attributeValue;
+		if (attribute.attributeIndex == attributes::is_australium_item || attribute.attributeIndex == attributes::loot_rarity)
+			value = IntToStupidFloat(static_cast<int>(value));
+
+		attributeList->SetAttribute(attribute.attributeIndex, value);
+
+		if (attribute.attributeIndex == attributes::is_australium_item && attribute.attributeValue != 0.f)
+		{
+			attributeList->SetAttribute(attributes::loot_rarity, IntToStupidFloat(1));
+			attributeList->SetAttribute(attributes::item_style_override, 1.f);
+		}
+	}
 }
 
 void SkinChanger::ApplySkins()
