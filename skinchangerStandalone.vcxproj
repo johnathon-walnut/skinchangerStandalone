@@ -153,6 +153,7 @@
     <ClCompile Include="src\sdk\Memory\Memory.cpp" />
     <ClCompile Include="src\sdk\Netvars.cpp" />
     <ClCompile Include="src\sdk\Signatures\Signatures.cpp" />
+    <ClCompile Include="src\sdk\TF2\KeyValues.cpp" />
     <ClCompile Include="src\utils\MinHook\src\buffer.c" />
     <ClCompile Include="src\utils\MinHook\src\hde\hde32.c" />
     <ClCompile Include="src\utils\MinHook\src\hde\hde64.c" />
@@ -195,6 +196,9 @@
     <ClInclude Include="src\sdk\TF2\ihandleentity.h" />
     <ClInclude Include="src\sdk\TF2\InputEnums.h" />
     <ClInclude Include="src\sdk\TF2\interface.h" />
+    <ClInclude Include="src\sdk\TF2\IKeyValuesSystem.h" />
+    <ClInclude Include="src\sdk\TF2\IMemAlloc.h" />
+    <ClInclude Include="src\sdk\TF2\KeyValues.h" />
     <ClInclude Include="src\sdk\TF2\modes.h" />
     <ClInclude Include="src\sdk\TF2\random.h" />
     <ClInclude Include="src\sdk\TF2\utlblockmemory.h" />
