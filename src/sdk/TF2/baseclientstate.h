@@ -53,12 +53,16 @@ public:
 public:
 	void ForceFullUpdate()
 	{
+#ifndef _WIN64
 		reinterpret_cast<void(__thiscall*)(CBaseClientState*)>(Sigs::CClientState_ForceFullUpdate.Get())(this);
+#else
+		reinterpret_cast<void(__fastcall*)(CBaseClientState*)>(Sigs::CClientState_ForceFullUpdate.Get())(this);
+#endif
 	}
 };
 
 #ifndef _WIN64
 SIGNATURE_INTERFACE(ClientState, CBaseClientState*, "engine.dll", "68 ? ? ? ? E8 ? ? ? ? 83 C4 08 5F 5E 5B 5D C3", 1, 1);
 #else
-SIGNATURE_INTERFACE(ClientState, CBaseClientState*, "engine.dll", "48 8D 0D ? ? ? ? 48 8B 5C 24 ? 48 83 C4 ? 5F E9 ? ? ? ? CC CC CC CC CC CC CC CC CC CC CC 48 89 6C 24", 0, 0, true);
+SIGNATURE_INTERFACE(ClientState, CBaseClientState*, "engine.dll", "48 8D 0D ? ? ? ? E8 ? ? ? ? F3 0F 5E 05", 0, 0, true);
 #endif
