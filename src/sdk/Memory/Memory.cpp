@@ -61,7 +61,10 @@ std::uintptr_t Memory::FindSignature(const std::string_view moduleName, const st
 	const std::size_t patternSize{ patternBytes.size() };
 	const int* patternBytesData{ patternBytes.data() };
 
-	for (std::size_t i{}; i < imageSize - patternSize; ++i)
+	if (patternSize == 0 || patternSize > imageSize)
+		return 0;
+
+	for (std::size_t i{}; i <= imageSize - patternSize; ++i)
 	{
 		bool found{ true };
 
