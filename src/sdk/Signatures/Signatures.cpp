@@ -20,8 +20,8 @@ void Signatures::Init()
 
 		if (sig->m_bRelative)
 		{
-			std::uintptr_t nAddress = sig->m_nAddress + 1;
-			std::uintptr_t nOffset = *reinterpret_cast<std::uintptr_t*>(nAddress);
+			const auto nAddress = sig->m_nAddress + 1;
+			const auto nOffset = *reinterpret_cast<const std::int32_t*>(nAddress);
 			sig->m_nAddress = nAddress + nOffset + 4;
 		}
 
