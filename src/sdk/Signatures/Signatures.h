@@ -18,36 +18,6 @@ struct Signature
 	bool m_bRelative;
 
 	Signature(const char* szModule, const char* szSignature, std::uintptr_t nOffset = 0, bool bRelative = false);
-
-	inline operator std::uintptr_t() const
-	{
-		return m_nAddress;
-	}
-
-	inline operator bool() const
-	{
-		return m_nAddress != 0;
-	}
-
-	inline bool operator== (const Signature& other) const
-	{
-		return m_nAddress == other.m_nAddress;
-	}
-
-	inline bool operator!= (const Signature& other) const
-	{
-		return m_nAddress != other.m_nAddress;
-	}
-
-	inline bool operator== (std::uintptr_t nAddress) const
-	{
-		return m_nAddress == nAddress;
-	}
-
-	inline bool operator!= (std::uintptr_t nAddress) const
-	{
-		return m_nAddress != nAddress;
-	}
 };
 
 class Signatures

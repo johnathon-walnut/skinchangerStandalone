@@ -1,7 +1,5 @@
 #include "SkinChanger.h"
 
-#include <array>
-#include <format>
 #include "../../utils/json.hpp"
 
 enum ETFWeapons
@@ -654,12 +652,6 @@ public:
 		float m_flValue;
 	};
 	int m_nRefundableCurrency = 0;
-
-	inline CEconItemAttribute(uint16_t iAttributeDefinitionIndex, float flValue)
-	{
-		m_iAttributeDefinitionIndex = iAttributeDefinitionIndex;
-		m_flValue = flValue;
-	}
 };
 
 class CAttributeList
@@ -668,16 +660,6 @@ public:
 	void* pad;
 	CUtlVector<CEconItemAttribute, CUtlMemory<CEconItemAttribute>> m_Attributes;
 	void* m_pManager;
-
-	inline void AddAttribute(int iIndex, float flValue)
-	{
-		if (m_Attributes.Count() > 14)
-			return;
-
-		CEconItemAttribute attr(iIndex, flValue);
-
-		m_Attributes.AddToTail(attr);
-	}
 
 #ifndef _WIN64
 	using GetItemSchemaFN = void* (__cdecl*)();

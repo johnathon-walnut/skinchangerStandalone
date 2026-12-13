@@ -24,27 +24,11 @@ VersionInterface::VersionInterface(const char* szName, void** pInterfacePtr, con
 }
 
 #include "../Memory/Memory.h"
-#include "../TF2/IKeyValuesSystem.h"
-#include "../TF2/IMemAlloc.h"
 
 #include <Windows.h>
 
 void Interfaces::Init()
 {
-	const auto vstdlib = GetModuleHandleA("vstdlib.dll");
-	const auto keyValuesSystem = vstdlib ? reinterpret_cast<IKeyValuesSystem*(*)()>(GetProcAddress(vstdlib, "KeyValuesSystem")) : nullptr;
-	I::KeyValuesSystem = keyValuesSystem ? keyValuesSystem() : nullptr;
-
-	const auto tier0 = GetModuleHandleA("tier0.dll");
-	const auto memAlloc = tier0 ? GetProcAddress(tier0, "g_pMemAlloc") : nullptr;
-	I::MemAlloc = memAlloc ? *reinterpret_cast<IMemAlloc**>(memAlloc) : nullptr;
-
-	if (!I::KeyValuesSystem || !I::MemAlloc)
-	{
-		printf("Failed to find KeyValuesSystem or MemAlloc\n");
-		exit(EXIT_FAILURE);
-	}
-
 	for (size_t i = 0; i < m_vInterfaces.size(); i++)
 	{
 		Interface* pInterface = m_vInterfaces.at(i);

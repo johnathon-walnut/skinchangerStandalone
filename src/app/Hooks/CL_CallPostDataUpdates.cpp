@@ -3,7 +3,7 @@
 #ifndef _WIN64
 SIGNATURE(CL_CallPostDataUpdates, "engine.dll", "55 8B EC 8B 45 ? 53 33 DB");
 
-HOOK(CL_CallPostDataUpdates, Sigs::CL_CallPostDataUpdates, void, __cdecl, void* u)
+HOOK(CL_CallPostDataUpdates, Sigs::CL_CallPostDataUpdates.Get(), void, __cdecl, void* u)
 {
 	g_SkinChanger.ApplySkins();
 

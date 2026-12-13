@@ -3,6 +3,8 @@
 #include "../App.h"
 #include "../../utils/fnv1a.h"
 
+#include <array>
+
 namespace attributes
 {
 	constexpr uint16_t paintkit_proto_def_index = 834;
@@ -62,14 +64,6 @@ namespace attributes
 	}
 }
 
-namespace weapon_unusual_effects
-{
-	constexpr int weapon_unusual_hot = 701;
-	constexpr int weapon_unusual_isotope = 702;
-	constexpr int weapon_unusual_cool = 703;
-	constexpr int weapon_unusual_energyorb = 704;
-}
-
 __forceinline float IntToStupidFloat(int desiredValue)
 {
 	return *reinterpret_cast<float*>(&desiredValue);
@@ -96,11 +90,6 @@ class Weapon;
 #define NETVAR(_name, type, table, name) inline type &_name() \
 { \
 	static std::size_t offset = g_Netvars.GetNetvar(table, name); \
-	return *reinterpret_cast<type *>(reinterpret_cast<std::uintptr_t>(this) + offset); \
-}
-
-#define NETVAR_OFFSET(_name, type, name, offset) inline type &_name() \
-{ \
 	return *reinterpret_cast<type *>(reinterpret_cast<std::uintptr_t>(this) + offset); \
 }
 

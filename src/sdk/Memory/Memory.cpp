@@ -86,15 +86,6 @@ std::uintptr_t Memory::FindSignature(const std::string_view moduleName, const st
 	return 0;
 }
 
-using InstantiateInterfaceFn = void* (__cdecl*)();
-
-struct InterfaceReg
-{
-	InstantiateInterfaceFn m_pInterface = nullptr;
-	const char* m_pszInterfaceName = nullptr;
-	InterfaceReg* m_pNextInterface = nullptr;
-};
-
 void* Memory::FindInterface(const char* szModule, const char* szVersion)
 {
 	const auto module{ GetModuleHandleA(szModule) };

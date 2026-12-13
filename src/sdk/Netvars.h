@@ -8,8 +8,6 @@ class Netvars
 public:
 	std::size_t GetOffset(RecvTable* pTable, const char* szPropName);
 	std::size_t GetNetvar(const char* szTableName, const char* szPropName);
-
-	void DumpTables();
 };
 
 inline Netvars g_Netvars;
