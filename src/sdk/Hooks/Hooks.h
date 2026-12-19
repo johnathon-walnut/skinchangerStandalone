@@ -54,4 +54,3 @@ hook.CreateHook(address, &Func); \
 returnType callingConvention H::name::Func(__VA_ARGS__)
 
 #define CALL_ORIGINAL hook.Original<FN>()
-#define CALL_OTHER(name) H::name::hook.Original<H::name::FN>()

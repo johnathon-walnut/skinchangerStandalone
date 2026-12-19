@@ -25,6 +25,8 @@ VersionInterface::VersionInterface(const char* szName, void** pInterfacePtr, con
 
 #include "../Memory/Memory.h"
 
+#include <Windows.h>
+
 void Interfaces::Init()
 {
 	for (size_t i = 0; i < m_vInterfaces.size(); i++)

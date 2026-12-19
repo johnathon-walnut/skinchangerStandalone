@@ -113,9 +113,6 @@
     <ClInclude Include="src\sdk\SDK.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\sdk\TF2\IAppSystem.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="src\sdk\TF2\interface.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -149,9 +146,6 @@
     <ClInclude Include="src\sdk\TF2\vector.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\sdk\Maths.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="src\sdk\TF2\bitbuf.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -179,18 +173,7 @@
     <ClInclude Include="src\sdk\TF2\utlblockmemory.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\sdk\TF2\iclientunknown.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="src\sdk\TF2\iclientthinkable.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="src\sdk\TF2\iclientnetworkable.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="src\sdk\TF2\client_render_handle.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
+
     <ClInclude Include="src\sdk\Netvars.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -216,9 +199,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\utils\fnv1a.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="src\sdk\TF2\UtlSortVector.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

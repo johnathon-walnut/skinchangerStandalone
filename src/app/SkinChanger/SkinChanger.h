@@ -3,6 +3,8 @@
 #include "../App.h"
 #include "../../utils/fnv1a.h"
 
+#include <array>
+
 namespace attributes
 {
 	constexpr uint16_t paintkit_proto_def_index = 834;
@@ -62,14 +64,6 @@ namespace attributes
 	}
 }
 
-namespace weapon_unusual_effects
-{
-	constexpr int weapon_unusual_hot = 701;
-	constexpr int weapon_unusual_isotope = 702;
-	constexpr int weapon_unusual_cool = 703;
-	constexpr int weapon_unusual_energyorb = 704;
-}
-
 __forceinline float IntToStupidFloat(int desiredValue)
 {
 	return *reinterpret_cast<float*>(&desiredValue);
@@ -99,11 +93,6 @@ class Weapon;
 	return *reinterpret_cast<type *>(reinterpret_cast<std::uintptr_t>(this) + offset); \
 }
 
-#define NETVAR_OFFSET(_name, type, name, offset) inline type &_name() \
-{ \
-	return *reinterpret_cast<type *>(reinterpret_cast<std::uintptr_t>(this) + offset); \
-}
-
 #define MAX_WEAPONS 48
 
 using MyWeapons = std::array<CHandle<Weapon>, MAX_WEAPONS>;
@@ -118,24 +107,27 @@ public:
 class Weapon
 {
 public:
-#ifndef _WIN64
-	// For whatever reason CEconEntity -> m_iItemDefinitionIndex only has an offset of like 0x24 bytes - netvars probably messed up :)
-	NETVAR_OFFSET(m_iItemDefinitionIndex, int, "m_iItemDefinitionIndex", 2364);
-#else
-	NETVAR_OFFSET(m_iItemDefinitionIndex, int, "m_iItemDefinitionIndex", 3344);
-#endif
+	NETVAR(m_iItemDefinitionIndex, int, "CEconEntity", "m_iItemDefinitionIndex");
 };
 
 class SkinChanger
 {
+	struct TrackedWeapon
+	{
+		Weapon* m_pWeapon;
+		int m_nOriginalIndex;
+		int m_nAppliedIndex;
+	};
+
 	std::unordered_map<int, SkinInfo> m_Skins = {};
+	std::unordered_map<int, TrackedWeapon> m_WeaponIndexes = {};
 	bool m_bForceFullUpdate = false;
 	int m_nCurrentWeaponIndex = -1;
 	bool m_bInitialSkinLoad = false;
 
 public:
 	void RedirectIndex(int& weaponIndex);
-	void ApplySkin(Weapon* pWeapon);
+	int ApplySkin(Weapon* pWeapon, int handle);
 	void ApplySkins();
 
 	int GetWeaponIndex() const { return m_nCurrentWeaponIndex; }

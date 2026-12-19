@@ -1,7 +1,5 @@
 #include "SkinChanger.h"
 
-#include <array>
-#include <format>
 #include "../../utils/json.hpp"
 
 enum ETFWeapons
@@ -630,39 +628,31 @@ SIGNATURE(GetItemSchema, "client.dll", "E8 ? ? ? ? 83 C0 ? C3 CC");
 SIGNATURE(CEconItemSchema_GetAttributeDefinition, "client.dll", "55 8B EC 83 EC ? 53 56 8B D9 8D 4D ? 57 E8 ? ? ? ? 8B 45");
 SIGNATURE(CAttributeList_SetRuntimeAttributeValue, "client.dll", "55 8B EC 83 EC ? 33 C0 53 8B D9 56 57 8B 7D");
 #else
-SIGNATURE(GetItemSchema, "client.dll", "48 83 EC ? E8 ? ? ? ? 48 83 C0 ? 48 83 C4 ? C3 CC CC CC");
-SIGNATURE(CEconItemSchema_GetAttributeDefinition, "client.dll", "89 54 24 ? 53 48 83 EC ? 48 8B D9 48 8D 54 24 ? 48 81 C1 ? ? ? ? E8 ? ? ? ? 8B D0 3B 83 ? ? ? ? 73 ? 8B 83 ? ? ? ? 83 F8 ? 74 ? 3B D0 7F ? 48 81 C3 ? ? ? ? 44 8B C2 83 FA ? 74 ? 48 8B 03 8B CA");
+SIGNATURE(GetItemSchema, "client.dll", "48 83 EC 28 E8 ? ? ? ? 48 83 C0 08 48 83 C4 28 C3");
+SIGNATURE(CEconItemSchema_GetAttributeDefinition, "client.dll", "85 D2 78 ? 3B 91 18 03 00 00 7D ? 48 8B 81 08 03 00 00 8B D2 48 8B 04 D0 C3 33 C0 C3");
 SIGNATURE(CAttributeList_SetRuntimeAttributeValue, "client.dll", "48 89 5C 24 10 55 56 57 48 8B EC 48 83 EC 50 44");
+SIGNATURE(CEconEntity_InitializeAttributes, "client.dll", "48 89 5C 24 08 57 48 83 EC 40 48 8B D9 48 81 C1 38 0C 00 00 48 8B D3 48 8B 01 FF 50 20 83 BB 94 0C 00 00 01 74 1E 48 8D");
 #endif
 
 /*
 m_iAttributeDefinitionIndex = 0x8
-m_iRawValue32 = 0x12
-m_flValue = 0x12
-m_nRefundableCurrency = 0x16
+m_iRawValue32 = 0xC
+m_flValue = 0xC
+m_nRefundableCurrency = 0x10
 */
 
 class CEconItemAttribute
 {
 public:
 	void* pad = 0;
-#ifndef _WIN64
 	uint16_t m_iAttributeDefinitionIndex;
-#else
-	unsigned int m_iAttributeDefinitionIndex;
-#endif
+	uint16_t m_nPad = 0;
 	union
 	{
 		int m_iRawValue32;
 		float m_flValue;
 	};
 	int m_nRefundableCurrency = 0;
-
-	inline CEconItemAttribute(uint16_t iAttributeDefinitionIndex, float flValue)
-	{
-		m_iAttributeDefinitionIndex = iAttributeDefinitionIndex;
-		m_flValue = flValue;
-	}
 };
 
 class CAttributeList
@@ -671,16 +661,6 @@ public:
 	void* pad;
 	CUtlVector<CEconItemAttribute, CUtlMemory<CEconItemAttribute>> m_Attributes;
 	void* m_pManager;
-
-	inline void AddAttribute(int iIndex, float flValue)
-	{
-		if (m_Attributes.Count() > 14)
-			return;
-
-		CEconItemAttribute attr(iIndex, flValue);
-
-		m_Attributes.AddToTail(attr);
-	}
 
 #ifndef _WIN64
 	using GetItemSchemaFN = void* (__cdecl*)();
@@ -704,13 +684,19 @@ public:
 	}
 };
 
+#ifdef _WIN64
+static_assert(sizeof(CEconItemAttribute) == 24);
+static_assert(offsetof(CEconItemAttribute, m_iAttributeDefinitionIndex) == 8);
+static_assert(offsetof(CEconItemAttribute, m_flValue) == 12);
+static_assert(offsetof(CAttributeList, m_Attributes) == 8);
+#endif
+
 #define Redirect(from, to) case from: { nWeaponIndex = to; break; }
 
 void SkinChanger::RedirectIndex(int& nWeaponIndex)
 {
 	switch (nWeaponIndex)
 	{
-		//Redirect(Misc_t_FryingPan, Misc_t_GoldFryingPan);
 		Redirect(Soldier_m_RocketLauncher, Soldier_m_RocketLauncherR);
 		Redirect(Scout_m_Scattergun, Scout_m_ScattergunR);
 		Redirect(Pyro_m_FlameThrower, Pyro_m_FlameThrowerR);
@@ -738,24 +724,59 @@ void SkinChanger::RedirectIndex(int& nWeaponIndex)
 	}
 }
 
-void SkinChanger::ApplySkin(Weapon* pWeapon)
+int SkinChanger::ApplySkin(Weapon* pWeapon, int handle)
 {
 	if (!pWeapon)
-		return;
+		return -1;
 
 	int& nWeaponIndex = pWeapon->m_iItemDefinitionIndex();
-	RedirectIndex(nWeaponIndex);
+	const int currentIndex = nWeaponIndex;
+	int originalIndex = currentIndex;
+	if (auto it = m_WeaponIndexes.find(handle); it != m_WeaponIndexes.end()
+		&& it->second.m_pWeapon == pWeapon && it->second.m_nAppliedIndex == currentIndex)
+		originalIndex = it->second.m_nOriginalIndex;
 
-#ifndef _WIN64
-	auto attributeList = reinterpret_cast<CAttributeList*>(reinterpret_cast<std::uintptr_t>(pWeapon) + 0x9C4);
-#else
-	auto attributeList = reinterpret_cast<CAttributeList*>(reinterpret_cast<std::uintptr_t>(pWeapon) + 3512);
+	nWeaponIndex = originalIndex;
+	RedirectIndex(nWeaponIndex);
+	const int skinIndex = nWeaponIndex;
+	auto skin = m_Skins.find(skinIndex);
+
+	bool goldenPan = false;
+	if (originalIndex == Misc_t_FryingPan && skin != m_Skins.end())
+	{
+		for (const auto& attribute : skin->second.m_Attributes)
+		{
+			if (attribute.attributeIndex == attributes::is_australium_item && attribute.attributeValue != 0.f)
+			{
+				goldenPan = true;
+				break;
+			}
+		}
+	}
+	if (goldenPan)
+		nWeaponIndex = Misc_t_GoldFryingPan;
+
+	m_WeaponIndexes[handle] = { pWeapon, originalIndex, nWeaponIndex };
+
+#ifdef _WIN64
+	if (nWeaponIndex != currentIndex)
+		reinterpret_cast<void(__fastcall*)(void*)>(Sigs::CEconEntity_InitializeAttributes.Get())(pWeapon);
 #endif
-	if (!attributeList)
-		return;
+
+	static const std::size_t attributeListOffset = []()
+	{
+		for (const char* table : { "CTFWeaponBase", "CBaseCombatWeapon", "CEconEntity" })
+			if (const std::size_t offset = g_Netvars.GetNetvar(table, "m_AttributeList"))
+				return offset;
+		return std::size_t{};
+	}();
+	if (!attributeListOffset)
+		return skinIndex;
+
+	auto attributeList = reinterpret_cast<CAttributeList*>(reinterpret_cast<std::uintptr_t>(pWeapon) + attributeListOffset);
 
 #ifdef _DEBUG
-		if (attributeList->m_Attributes.Count() > 0 && m_Skins.find(nWeaponIndex) == m_Skins.end())
+	if (attributeList->m_Attributes.Count() > 0 && skin == m_Skins.end())
 	{
 		// This weapon seems to already have a skin applied, but we don't have it in our map
 		// Let's print out what attributes it has
@@ -783,21 +804,38 @@ void SkinChanger::ApplySkin(Weapon* pWeapon)
 			}
 		};
 
-		// If we have attributes, we've already applied all the attributes we want
-	if (attributeList->m_Attributes.Count() > PreFilledAttributeCount(m_nCurrentWeaponIndex))
-		return;
+	// If we have attributes, we've already applied all the attributes we want
+	if (attributeList->m_Attributes.Count() > PreFilledAttributeCount(skinIndex))
+		return skinIndex;
 
 	// Not a weapon we plan to add attributes to
-	if (m_Skins.find(nWeaponIndex) == m_Skins.end())
-		return;
+	if (skin == m_Skins.end())
+		return skinIndex;
 
 	// Apply the attributes if we have requested attributes for it
-	const auto& vecAttributes = m_Skins[nWeaponIndex].m_Attributes;
+	const auto& vecAttributes = skin->second.m_Attributes;
 	if (vecAttributes.empty())
-		return;
+		return skinIndex;
 
 	for (const auto& attribute : vecAttributes)
-		attributeList->SetAttribute(attribute.attributeIndex, attribute.attributeValue);
+	{
+		if (originalIndex == Misc_t_FryingPan && attribute.attributeIndex == attributes::is_australium_item)
+			continue;
+
+		float value = attribute.attributeValue;
+		if (attribute.attributeIndex == attributes::is_australium_item || attribute.attributeIndex == attributes::loot_rarity)
+			value = IntToStupidFloat(static_cast<int>(value));
+
+		attributeList->SetAttribute(attribute.attributeIndex, value);
+
+		if (attribute.attributeIndex == attributes::is_australium_item && attribute.attributeValue != 0.f)
+		{
+			attributeList->SetAttribute(attributes::loot_rarity, IntToStupidFloat(1));
+			attributeList->SetAttribute(attributes::item_style_override, 1.f);
+		}
+	}
+
+	return skinIndex;
 }
 
 void SkinChanger::ApplySkins()
@@ -810,7 +848,10 @@ void SkinChanger::ApplySkins()
 
 	auto pLocal = (Player*)I::EntityList->GetClientEntity(I::EngineClient->GetLocalPlayer());
 	if (!pLocal)
+	{
+		m_WeaponIndexes.clear();
 		return;
+	}
 
 	auto pWeapon = pLocal->m_hActiveWeapon().Get();
 	if (m_bForceFullUpdate)
@@ -822,10 +863,7 @@ void SkinChanger::ApplySkins()
 	if (!pWeapon)
 		return;
 
-	int& nWeaponIndex = pWeapon->m_iItemDefinitionIndex();
-	RedirectIndex(nWeaponIndex);
-
-	m_nCurrentWeaponIndex = nWeaponIndex;
+	m_nCurrentWeaponIndex = -1;
 
 	const auto& m_hMyWeapons = pLocal->m_hMyWeapons();
 	for (int i = 0; m_hMyWeapons[i].IsValid(); i++)
@@ -834,7 +872,9 @@ void SkinChanger::ApplySkins()
 		if (!pWeapon)
 			continue;
 
-		ApplySkin(pWeapon);
+		const int skinIndex = ApplySkin(pWeapon, m_hMyWeapons[i].ToInt());
+		if (pWeapon == pLocal->m_hActiveWeapon().Get())
+			m_nCurrentWeaponIndex = skinIndex;
 	}
 }
 

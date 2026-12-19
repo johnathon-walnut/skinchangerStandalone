@@ -61,7 +61,10 @@ std::uintptr_t Memory::FindSignature(const std::string_view moduleName, const st
 	const std::size_t patternSize{ patternBytes.size() };
 	const int* patternBytesData{ patternBytes.data() };
 
-	for (std::size_t i{}; i < imageSize - patternSize; ++i)
+	if (patternSize == 0 || patternSize > imageSize)
+		return 0;
+
+	for (std::size_t i{}; i <= imageSize - patternSize; ++i)
 	{
 		bool found{ true };
 
@@ -82,15 +85,6 @@ std::uintptr_t Memory::FindSignature(const std::string_view moduleName, const st
 
 	return 0;
 }
-
-using InstantiateInterfaceFn = void* (__cdecl*)();
-
-struct InterfaceReg
-{
-	InstantiateInterfaceFn m_pInterface = nullptr;
-	const char* m_pszInterfaceName = nullptr;
-	InterfaceReg* m_pNextInterface = nullptr;
-};
 
 void* Memory::FindInterface(const char* szModule, const char* szVersion)
 {
