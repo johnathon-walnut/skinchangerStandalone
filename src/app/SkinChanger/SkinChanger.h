@@ -112,14 +112,22 @@ public:
 
 class SkinChanger
 {
+	struct TrackedWeapon
+	{
+		Weapon* m_pWeapon;
+		int m_nOriginalIndex;
+		int m_nAppliedIndex;
+	};
+
 	std::unordered_map<int, SkinInfo> m_Skins = {};
+	std::unordered_map<int, TrackedWeapon> m_WeaponIndexes = {};
 	bool m_bForceFullUpdate = false;
 	int m_nCurrentWeaponIndex = -1;
 	bool m_bInitialSkinLoad = false;
 
 public:
 	void RedirectIndex(int& weaponIndex);
-	void ApplySkin(Weapon* pWeapon);
+	int ApplySkin(Weapon* pWeapon, int handle);
 	void ApplySkins();
 
 	int GetWeaponIndex() const { return m_nCurrentWeaponIndex; }
