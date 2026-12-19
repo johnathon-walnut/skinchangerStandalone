@@ -697,7 +697,6 @@ void SkinChanger::RedirectIndex(int& nWeaponIndex)
 {
 	switch (nWeaponIndex)
 	{
-		//Redirect(Misc_t_FryingPan, Misc_t_GoldFryingPan);
 		Redirect(Soldier_m_RocketLauncher, Soldier_m_RocketLauncherR);
 		Redirect(Scout_m_Scattergun, Scout_m_ScattergunR);
 		Redirect(Pyro_m_FlameThrower, Pyro_m_FlameThrowerR);
@@ -725,13 +724,44 @@ void SkinChanger::RedirectIndex(int& nWeaponIndex)
 	}
 }
 
-void SkinChanger::ApplySkin(Weapon* pWeapon)
+int SkinChanger::ApplySkin(Weapon* pWeapon, int handle)
 {
 	if (!pWeapon)
-		return;
+		return -1;
 
 	int& nWeaponIndex = pWeapon->m_iItemDefinitionIndex();
+	const int currentIndex = nWeaponIndex;
+	int originalIndex = currentIndex;
+	if (auto it = m_WeaponIndexes.find(handle); it != m_WeaponIndexes.end()
+		&& it->second.m_pWeapon == pWeapon && it->second.m_nAppliedIndex == currentIndex)
+		originalIndex = it->second.m_nOriginalIndex;
+
+	nWeaponIndex = originalIndex;
 	RedirectIndex(nWeaponIndex);
+	const int skinIndex = nWeaponIndex;
+	auto skin = m_Skins.find(skinIndex);
+
+	bool goldenPan = false;
+	if (originalIndex == Misc_t_FryingPan && skin != m_Skins.end())
+	{
+		for (const auto& attribute : skin->second.m_Attributes)
+		{
+			if (attribute.attributeIndex == attributes::is_australium_item && attribute.attributeValue != 0.f)
+			{
+				goldenPan = true;
+				break;
+			}
+		}
+	}
+	if (goldenPan)
+		nWeaponIndex = Misc_t_GoldFryingPan;
+
+	m_WeaponIndexes[handle] = { pWeapon, originalIndex, nWeaponIndex };
+
+#ifdef _WIN64
+	if (nWeaponIndex != currentIndex)
+		reinterpret_cast<void(__fastcall*)(void*)>(Sigs::CEconEntity_InitializeAttributes.Get())(pWeapon);
+#endif
 
 	static const std::size_t attributeListOffset = []()
 	{
@@ -741,12 +771,12 @@ void SkinChanger::ApplySkin(Weapon* pWeapon)
 		return std::size_t{};
 	}();
 	if (!attributeListOffset)
-		return;
+		return skinIndex;
 
 	auto attributeList = reinterpret_cast<CAttributeList*>(reinterpret_cast<std::uintptr_t>(pWeapon) + attributeListOffset);
 
 #ifdef _DEBUG
-		if (attributeList->m_Attributes.Count() > 0 && m_Skins.find(nWeaponIndex) == m_Skins.end())
+	if (attributeList->m_Attributes.Count() > 0 && skin == m_Skins.end())
 	{
 		// This weapon seems to already have a skin applied, but we don't have it in our map
 		// Let's print out what attributes it has
@@ -774,21 +804,24 @@ void SkinChanger::ApplySkin(Weapon* pWeapon)
 			}
 		};
 
-		// If we have attributes, we've already applied all the attributes we want
-	if (attributeList->m_Attributes.Count() > PreFilledAttributeCount(m_nCurrentWeaponIndex))
-		return;
+	// If we have attributes, we've already applied all the attributes we want
+	if (attributeList->m_Attributes.Count() > PreFilledAttributeCount(skinIndex))
+		return skinIndex;
 
 	// Not a weapon we plan to add attributes to
-	if (m_Skins.find(nWeaponIndex) == m_Skins.end())
-		return;
+	if (skin == m_Skins.end())
+		return skinIndex;
 
 	// Apply the attributes if we have requested attributes for it
-	const auto& vecAttributes = m_Skins[nWeaponIndex].m_Attributes;
+	const auto& vecAttributes = skin->second.m_Attributes;
 	if (vecAttributes.empty())
-		return;
+		return skinIndex;
 
 	for (const auto& attribute : vecAttributes)
 	{
+		if (originalIndex == Misc_t_FryingPan && attribute.attributeIndex == attributes::is_australium_item)
+			continue;
+
 		float value = attribute.attributeValue;
 		if (attribute.attributeIndex == attributes::is_australium_item || attribute.attributeIndex == attributes::loot_rarity)
 			value = IntToStupidFloat(static_cast<int>(value));
@@ -801,6 +834,8 @@ void SkinChanger::ApplySkin(Weapon* pWeapon)
 			attributeList->SetAttribute(attributes::item_style_override, 1.f);
 		}
 	}
+
+	return skinIndex;
 }
 
 void SkinChanger::ApplySkins()
@@ -813,7 +848,10 @@ void SkinChanger::ApplySkins()
 
 	auto pLocal = (Player*)I::EntityList->GetClientEntity(I::EngineClient->GetLocalPlayer());
 	if (!pLocal)
+	{
+		m_WeaponIndexes.clear();
 		return;
+	}
 
 	auto pWeapon = pLocal->m_hActiveWeapon().Get();
 	if (m_bForceFullUpdate)
@@ -825,10 +863,7 @@ void SkinChanger::ApplySkins()
 	if (!pWeapon)
 		return;
 
-	int& nWeaponIndex = pWeapon->m_iItemDefinitionIndex();
-	RedirectIndex(nWeaponIndex);
-
-	m_nCurrentWeaponIndex = nWeaponIndex;
+	m_nCurrentWeaponIndex = -1;
 
 	const auto& m_hMyWeapons = pLocal->m_hMyWeapons();
 	for (int i = 0; m_hMyWeapons[i].IsValid(); i++)
@@ -837,7 +872,9 @@ void SkinChanger::ApplySkins()
 		if (!pWeapon)
 			continue;
 
-		ApplySkin(pWeapon);
+		const int skinIndex = ApplySkin(pWeapon, m_hMyWeapons[i].ToInt());
+		if (pWeapon == pLocal->m_hActiveWeapon().Get())
+			m_nCurrentWeaponIndex = skinIndex;
 	}
 }
 
